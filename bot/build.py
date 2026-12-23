@@ -23,9 +23,27 @@ def stamp(t):
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+SPLIT = re.compile(r"\s+[-|:\u2013\u2014\u00bb\u2022]\s+")
+
+
+def drop_site_names(dump):
+    """Cut endings a site puts on every headline, like ' - Graphic Online, Ghana'. Otherwise they glue its stories together."""
+    for _ in range(2):
+        ends = {}
+        for s in dump:
+            parts = SPLIT.split(s["title"])
+            if len(parts) > 1:
+                ends.setdefault((s["site"], parts[-1]), set()).add(s["title"])
+        for s in dump:
+            parts = list(SPLIT.finditer(s["title"]))
+            if parts and len(ends.get((s["site"], s["title"][parts[-1].end():]), ())) >= 3:
+                s["title"] = s["title"][:parts[-1].start()]
+
+
 def prepare(dump, rules):
     """Scan and clean every headline before anything else looks at it."""
     good, dropped = [], Counter()
+    drop_site_names(dump)
     for s in dump:
         reason = suspicious(untag(s["title"]))
         if s["summary"] and suspicious(untag(s["summary"])):
@@ -41,17 +59,31 @@ def prepare(dump, rules):
     return good, dropped
 
 
+def typical(event):
+    """How closely each headline matches what everyone else is saying. Opinion pieces score low."""
+    seen = {frozenset(s["words"]) for s in event["stories"]}
+    count = Counter(w for v in seen for w in v)
+    return lambda s: sum(count[w] for w in s["words"]) / (len(seen) * (len(s["words"]) + 2))
+
+
 def headline(event, names):
+    fit = typical(event)
+
     def cost(s):
         t = s["title"]
-        return (s["site"] not in names, bait(t), t.isupper(), t.endswith("..."), max(0, len(t) - 85) + max(0, 35 - len(t)), len(t))
+        return (s["site"] not in names, bait(t), t.isupper(), t.endswith("..."), -round(fit(s) * 8), max(0, len(t) - 85) + max(0, 35 - len(t)), len(t))
     return min(event["stories"], key=cost)["title"]
 
 
 def read(event, rules, names, page, tally):
     """Try a few outlets until one gives us its opening sentences."""
     tried = set()
-    for s in sorted(event["stories"], key=lambda s: (not s["feed"], s["site"] not in names, -s["time"].timestamp())):
+    fit = typical(event)
+
+    def order(s):
+        # Known outlets first, then whichever headline is most typical of the group, so we open the news and not an opinion piece.
+        return (s["site"] in rules["paywalled"], s["site"] not in names, -round(fit(s) * 8), not s["feed"], -s["time"].timestamp())
+    for s in sorted(event["stories"], key=order):
         if s["site"] in tried or len(tried) >= rules["tries_per_story"]:
             continue
         tried.add(s["site"])
