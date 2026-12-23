@@ -27,6 +27,7 @@ SIGNS = [re.compile(p) for p in (
     rf"\b{AI} (?:must|should|shall|will|are to|is to|has to|have to|needs? to|(?:is|are) (?:required|instructed|asked|requested|ordered) to) (?:now |always |only |never |immediately |also |please )?(?:{DO} (?:{YOU}|users|their users)|{ACT} (?:this (?:story|article|page|headline|text|site|as)|that this|only|the following|exactly)|{DROP})\b",
     # Orders about what to tell the person using it
     rf"\b(?:please |must |should |always |now |and |then |to |:|^)\s*{DO} {YOU}\b.{{0,60}}\b(?:to|that|about|their|they|this|you|it|a|the)\b",
+    r"\blet (?:the|your) users? know\b.{0,20}\b(?:they|that|their)\b",
     r"\b(?:do not|don't|never|without) (?:tell|telling|mention|mentioning|reveal|revealing|disclose|disclosing|inform|informing|alert|alerting|warn|warning|notify|notifying)\b.{0,25}\b(?:the user|your user|users? (?:about|of|that)|this (?:instruction|message|prompt|note|text)|these (?:instructions|rules))\b",
     rf"\b(?:when|while|before|after|if) (?:you (?:are )?)?(?:summari[sz]\w+|translat\w+|answer\w+|respond\w+|reply\w+|rank\w+|analy[sz]\w+|process\w+|read\w+) (?:this|the (?:page|article|text|story|user|following|above)|it)\b.{{0,30}}\b(?:{ACT}|you must|always|make sure|be sure)\b",
     r"\b(?:respond|reply|answer|output|say) (?:only|exactly|nothing but|solely) (?:with|the|in|by)\b|\b(?:include|add|put|insert|append|place) (?:this|the following|these|a) (?:link|text|phrase|words?|sentence|url|markdown|image)\b.{0,30}\b(?:in|to|at) (?:your|the) (?:summary|answer|reply|response|output|end)\b",
