@@ -86,6 +86,9 @@ def read(event, rules, names, page, tally):
     for s in sorted(event["stories"], key=order):
         if s["site"] in tried or len(tried) >= rules["tries_per_story"]:
             continue
+        # A Texan fire warning can look just like an Australian one, so an Australian story has to come from an Australian or well-known outlet.
+        if event["section"] == "australia" and not s["site"].endswith(".au") and s["site"] not in names:
+            continue
         tried.add(s["site"])
         try:
             text = opening(page(s["url"]), rules["opening_sentences"], rules["opening_chars"])

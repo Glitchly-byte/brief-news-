@@ -225,6 +225,18 @@ class Whole(unittest.TestCase):
         self.assertEqual(news["major"], [])
         self.assertIn("ransomware gang says", news["cyber"][0]["opening"])
 
+    def test_australian_news_comes_from_australian_outlets(self):
+        titles = ["Red flag warning issued for bushfire zones", "Red flag warning issued for bushfire zones today"]
+        both = [story(titles[0], "https://smalltownpaper.com.au/1"), story(titles[1], "https://texasstation.tv/1")]
+        event = {"section": "australia", "stories": both}
+        asked = []
+        def page(u):
+            asked.append(u)
+            raise Refused("blocked")
+        from bot.build import read
+        read(event | {"stories": [dict(s, words=set(s["title"].lower().split())) for s in prepare(both, RULES)[0]]}, RULES, NAMES, page, [])
+        self.assertEqual(asked, ["https://smalltownpaper.com.au/1"])
+
     def test_copies_are_not_confirmation(self):
         same = [story("Celebrity chef opens floating restaurant in harbour", f"https://s{i}.com/1") for i in range(5)]
         self.assertFalse(rank(prepare(same, RULES)[0], RULES, NAMES, NOW)[0]["confirmed"])
