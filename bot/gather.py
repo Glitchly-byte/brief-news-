@@ -1,5 +1,5 @@
 """Collect recent headlines from GDELT and the news feeds into one list (the dump)."""
-import json, time
+import io, json, re, time, zipfile
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
@@ -7,6 +7,8 @@ from xml.etree import ElementTree
 from .net import Refused, check_url, fetch, site
 
 GDELT = "https://api.gdeltproject.org/api/v2/doc/doc?"
+BULK = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/"
+HARD = re.compile("ARMEDCONFLICT|NATURAL_DISASTER|ELECTION|LEADER|KILL|PROTEST|TERROR|MILITARY|DIPLOMACY|DISPLACED|EPIDEMIC|CRISISLEX")
 ODD = (ValueError, AttributeError, TypeError, KeyError, RecursionError, OverflowError)
 
 def when(text):
@@ -40,6 +42,55 @@ def read_gdelt(raw, section):
         if url and t and a.get("title"):
             out.append({"section": section, "url": url, "title": str(a["title"]), "time": t, "country": str(a.get("sourcecountry", "")), "feed": False, "summary": ""})
     return out
+
+
+def read_bulk(raw, now, limit=120_000_000):
+    """GDELT's own 15-minute files: a zip holding one tab-separated table of every article it saw."""
+    out = []
+    try:
+        z = zipfile.ZipFile(io.BytesIO(raw))
+        info = z.infolist()[0]
+        if info.file_size > limit:
+            raise Refused("too big")
+        with z.open(info) as f:
+            table = f.read(limit)
+    except (zipfile.BadZipFile, IndexError, RuntimeError, NotImplementedError, EOFError, OSError):
+        raise Refused("broken file")
+    for line in table.split(b"\n")[:20_000]:
+        cols = line.split(b"\t")
+        if len(cols) < 27 or cols[2] != b"1":
+            continue
+        m = re.search(rb"<PAGE_TITLE>(.{10,600}?)</PAGE_TITLE>", cols[26])
+        t = when(cols[1].decode("ascii", "replace")[:8] + "T" + cols[1].decode("ascii", "replace")[8:14] + "Z")
+        if not m or not t:
+            continue
+        url = https(cols[4].decode("utf-8", "replace"))
+        themes = cols[7].decode("ascii", "replace")
+        home = cols[3].decode("ascii", "replace").lower()
+        section = "cyber" if "CYBER_ATTACK" in themes else "australia" if home.endswith(".au") else "world"
+        out.append({"section": section, "url": url, "title": m.group(1).decode("utf-8", "replace"), "time": t, "country": "", "feed": False, "summary": "", "hard": bool(HARD.search(themes))})
+    return out
+
+
+def bulk(sources, now, get, report):
+    """Sample files spread over the last few hours."""
+    dump, misses = [], 0
+    step = now.replace(minute=now.minute // 15 * 15, second=0, microsecond=0) - timedelta(minutes=30)
+    for i in range(sources["bulk_files"]):
+        t = step - timedelta(minutes=sources["bulk_gap_minutes"] * i)
+        began, result = time.monotonic(), "skipped"
+        if misses < 3:
+            try:
+                found = [s for s in read_bulk(get(BULK + t.strftime("%Y%m%d%H%M%S") + ".gkg.csv.zip", limit=40_000_000, seconds=40), now) if s["hard"] or s["section"] != "world"]
+                dump += found
+                result, misses = str(len(found)), 0
+            except Refused as e:
+                result, misses = str(e), misses + 1
+            except ODD:
+                result, misses = "not the expected file", misses + 1
+        report.append((f"GDELT file {t:%H:%M}", result))
+        print(f"GDELT file {t:%H:%M}: {result} ({time.monotonic() - began:.0f}s)", flush=True)
+    return dump
 
 
 def read_feed(raw, section):
@@ -96,6 +147,8 @@ def gather(sources, now, get=fetch, sleep=time.sleep, gdelt_seconds=240):
                 misses += 1
             report.append((f"GDELT {q['section']} {i + 1}", result))
             print(f"GDELT {q['section']} {i + 1}: {result} ({time.monotonic() - began:.0f}s)", flush=True)
+    if sources.get("bulk_files"):
+        dump += bulk(sources, now, get, report)
     for f in sources["feeds"]:
         try:
             found = read_feed(get(f["url"], limit=5_000_000), f["section"])

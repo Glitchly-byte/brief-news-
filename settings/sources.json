@@ -1,9 +1,7 @@
 {
-  "gdelt": [
-    {"section": "world", "query": "(theme:ARMEDCONFLICT OR theme:NATURAL_DISASTER OR theme:ELECTION OR theme:LEADER) sourcelang:english", "slices": 4},
-    {"section": "australia", "query": "sourcecountry:australia sourcelang:english", "slices": 4},
-    {"section": "cyber", "query": "(cyberattack OR ransomware OR \"data breach\" OR \"zero-day\" OR malware) sourcelang:english", "slices": 2}
-  ],
+  "gdelt": [],
+  "bulk_files": 10,
+  "bulk_gap_minutes": 60,
   "gdelt_hours": 12,
   "feeds": [
     {"section": "world", "outlet": "BBC News", "url": "https://feeds.bbci.co.uk/news/world/rss.xml"},

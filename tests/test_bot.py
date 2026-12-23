@@ -147,9 +147,27 @@ class Feeds(unittest.TestCase):
 
     def test_everything_down_still_reports(self):
         src = json.loads((HERE / "settings/sources.json").read_text())
+        self.assertEqual(src["bulk_files"], 10)
         dump, report = gather(src, NOW, get=mock.Mock(side_effect=Refused("blocked")), sleep=lambda s: None)
         self.assertEqual(dump, [])
         self.assertEqual(len(report), 20)
+
+    def test_bulk_files(self):
+        import io, zipfile
+        from bot.gather import read_bulk
+        cols = [""] * 27
+        cols[1], cols[2], cols[3], cols[4], cols[7], cols[26] = "20261223101500", "1", "abc.net.au", "https://abc.net.au/1", "NATURAL_DISASTER;", "<PAGE_TITLE>Storm heads for the coast</PAGE_TITLE>"
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("a.csv", "\t".join(cols) + "\nbroken\tline\n")
+        got = read_bulk(b.getvalue(), NOW)
+        self.assertEqual([(g["title"], g["section"]) for g in got], [("Storm heads for the coast", "australia")])
+        bomb = io.BytesIO()
+        with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("a.csv", b"0" * 2_000_000)
+        for raw, limit in ((bomb.getvalue(), 1_000_000), (b"PK not a zip", 9), (b"", 9)):
+            with self.assertRaises(Refused):
+                read_bulk(raw, NOW, limit)
 
 
 class Whole(unittest.TestCase):

@@ -9,6 +9,8 @@ from .net import Refused
 from .rank import words
 from .scan import suspicious
 
+# What was dropped, for the locked preview only. Never printed.
+BINNED = []
 SECTIONS = ("world", "australia", "cyber")
 
 
@@ -31,6 +33,7 @@ def prepare(dump, rules):
         reason = reason or suspicious(s["title"])
         if reason or len(s["title"]) < 20:
             dropped[reason or "headline too short"] += 1
+            BINNED.append([reason or "headline too short", s["site"], s["title"], untag(s["summary"])[:600]])
             continue
         good.append(s)
     return good, dropped
@@ -54,6 +57,7 @@ def read(event, rules, names, page, tally):
             text = opening(page(s["url"]), rules["opening_sentences"], rules["opening_chars"])
             reason = suspicious(text)
             if reason:
+                BINNED.append([reason, s["site"], s["title"], text])
                 raise Refused("dropped: " + reason)
             text = plain(text, rules["opening_chars"])
             if suspicious(text):

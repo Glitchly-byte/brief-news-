@@ -48,8 +48,14 @@ def show(tally, report, dropped, found, events, news):
 
 def main(args):
     if args[:1] == ["trial"]:
+        from .build import BINNED
+        from .seal import b64, hand_over
         news, *rest = run()
         show(*rest, news)
+        # Locked, so the public log shows nothing readable.
+        locked = hand_over(json.dumps({"news": news, "binned": BINNED}).encode(), b64((HERE / "settings" / "preview.pub").read_text()))
+        Path("preview.bin").write_bytes(locked)
+        print("PREVIEW " + base64.b64encode(locked).decode())
     elif args[:1] == ["collect"] and len(args) == 2:
         from .seal import b64, hand_over
         news, *rest = run()

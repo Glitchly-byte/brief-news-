@@ -17,6 +17,7 @@ from bot.scan import suspicious
 HERE = Path(__file__).resolve().parent.parent
 RULES = json.loads((HERE / "settings/rules.json").read_text())
 SRC = json.loads((HERE / "settings/sources.json").read_text())
+SRC["gdelt"], SRC["bulk_files"] = [{"section": "world", "query": "x", "slices": 4}, {"section": "australia", "query": "y", "slices": 4}, {"section": "cyber", "query": "z", "slices": 2}], 0
 NAMES, NOW = SRC["names"], datetime(2026, 12, 23, 11, tzinfo=timezone.utc)
 FILL = "Emergency crews worked through the night to restore power to thousands of homes across the region, officials said. "
 ATTACKS, LIMIT = [], 12
