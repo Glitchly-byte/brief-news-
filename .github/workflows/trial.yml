@@ -1,0 +1,20 @@
+# Counts how many stories the bot can really read. Publishes nothing and uses no keys.
+name: Trial
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency: trial
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 -m venv /tmp/env && /tmp/env/bin/pip install --quiet --require-hashes --only-binary=:all: -r requirements.txt
+      - run: /tmp/env/bin/python -m unittest
+      - run: /tmp/env/bin/python -m bot trial

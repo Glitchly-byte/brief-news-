@@ -1,0 +1,16 @@
+{
+  "always_show": [],
+  "never_show": ["horoscope", "lottery", "crossword", "wordle", "coupon", "promo code"],
+  "stories_per_section": 8,
+  "more_headlines": 40,
+  "major_min_outlets": 12,
+  "max_age_hours": 36,
+  "opening_sentences": 3,
+  "opening_chars": 450,
+  "title_chars": 160,
+  "refs_per_story": 5,
+  "tries_per_story": 4,
+  "expires_hours": 6,
+  "cyber_words": ["cyberattack", "cyber attack", "cybersecurity", "cyber security", "ransomware", "malware", "data breach", "hacker", "hacked", "phishing", "zero-day", "zero day", "vulnerability", "exploit", "botnet", "spyware", "infostealer", "cve"],
+  "australia_words": ["australia", "australian", "queensland", "brisbane", "sydney", "melbourne", "perth", "adelaide", "canberra", "hobart", "darwin", "nsw", "gold coast", "tasmania", "albanese"]
+}

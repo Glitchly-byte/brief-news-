@@ -1,0 +1,32 @@
+{
+  "gdelt": [
+    {"section": "world", "query": "(theme:ARMEDCONFLICT OR theme:NATURAL_DISASTER OR theme:ELECTION OR theme:LEADER) sourcelang:english", "slices": 4},
+    {"section": "australia", "query": "sourcecountry:australia sourcelang:english", "slices": 4},
+    {"section": "cyber", "query": "(cyberattack OR ransomware OR \"data breach\" OR \"zero-day\" OR malware) sourcelang:english", "slices": 2}
+  ],
+  "gdelt_hours": 12,
+  "feeds": [
+    {"section": "world", "outlet": "BBC News", "url": "https://feeds.bbci.co.uk/news/world/rss.xml"},
+    {"section": "world", "outlet": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml"},
+    {"section": "world", "outlet": "Global Voices", "url": "https://globalvoices.org/feed/"},
+    {"section": "australia", "outlet": "ABC News", "url": "https://www.abc.net.au/news/feed/51120/rss.xml"},
+    {"section": "australia", "outlet": "The Guardian", "url": "https://www.theguardian.com/australia-news/rss"},
+    {"section": "australia", "outlet": "SBS News", "url": "https://www.sbs.com.au/news/feed"},
+    {"section": "cyber", "outlet": "CISA", "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml"},
+    {"section": "cyber", "outlet": "Australian Cyber Security Centre", "url": "https://www.cyber.gov.au/rss/alerts"},
+    {"section": "cyber", "outlet": "BleepingComputer", "url": "https://www.bleepingcomputer.com/feed/"},
+    {"section": "cyber", "outlet": "Krebs on Security", "url": "https://krebsonsecurity.com/feed/"}
+  ],
+  "names": {
+    "bbc.co.uk": "BBC News", "bbc.com": "BBC News", "abc.net.au": "ABC News", "theguardian.com": "The Guardian",
+    "sbs.com.au": "SBS News", "9news.com.au": "9News", "7news.com.au": "7News", "news.com.au": "News Com Au",
+    "smh.com.au": "Sydney Morning Herald", "theage.com.au": "The Age", "brisbanetimes.com.au": "Brisbane Times",
+    "aljazeera.com": "Al Jazeera", "reuters.com": "Reuters", "apnews.com": "AP News", "cnn.com": "CNN",
+    "npr.org": "NPR", "dw.com": "DW", "france24.com": "France 24", "globalvoices.org": "Global Voices",
+    "bleepingcomputer.com": "BleepingComputer", "krebsonsecurity.com": "Krebs on Security", "cisa.gov": "CISA",
+    "cyber.gov.au": "Australian Cyber Security Centre", "theregister.com": "The Register",
+    "securityweek.com": "SecurityWeek", "therecord.media": "The Record", "independent.co.uk": "The Independent",
+    "news.sky.com": "Sky News", "sky.com": "Sky News", "itnews.com.au": "iTnews", "thenextweb.com": "TNW",
+    "straitstimes.com": "The Straits Times", "channelnewsasia.com": "CNA", "rnz.co.nz": "RNZ"
+  }
+}
