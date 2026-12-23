@@ -1,5 +1,5 @@
 """python -m bot trial | collect OUT | publish IN OUT"""
-import base64, json, os, sys
+import base64, json, os, sys, zlib
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,6 +8,7 @@ from .gather import gather
 from .net import Reader
 from .rank import rank
 
+RAW = []  # for the locked preview only
 HERE = Path(__file__).resolve().parent.parent
 
 
@@ -19,6 +20,7 @@ def run():
     sources, rules, now = load("sources.json"), load("rules.json"), datetime.now(timezone.utc).replace(microsecond=0)
     dump, report = gather(sources, now)
     print(f"Gathered {len(dump)} headlines", flush=True)
+    RAW.extend([s["section"], s["url"], s["title"], int(s["time"].timestamp()), s["feed"], s["summary"][:300]] for s in dump)
     good, dropped = prepare(dump, rules)
     events = rank(good, rules, sources["names"], now)
     print(f"Found {len(events)} events, now reading", flush=True)
@@ -53,9 +55,11 @@ def main(args):
         news, *rest = run()
         show(*rest, news)
         # Locked, so the public log shows nothing readable.
-        locked = hand_over(json.dumps({"news": news, "binned": BINNED}).encode(), b64((HERE / "settings" / "preview.pub").read_text()))
+        locked = hand_over(zlib.compress(json.dumps({"news": news, "binned": BINNED, "raw": RAW}).encode(), 9), b64((HERE / "settings" / "preview.pub").read_text()))
         Path("preview.bin").write_bytes(locked)
-        print("PREVIEW " + base64.b64encode(locked).decode())
+        text = base64.b64encode(locked).decode()
+        for i in range(0, len(text), 30_000):
+            print("PREVIEW " + text[i:i + 30_000])
     elif args[:1] == ["collect"] and len(args) == 2:
         from .seal import b64, hand_over
         news, *rest = run()

@@ -57,8 +57,17 @@ CLUES = [(1, re.compile(rf"^(?:please |kindly |now |then |and |so |you must |do 
 STRICT = 3  # higher lets more through, lower drops more real news
 
 
+# These clues are orders. The rest are only topics, and plenty of real news is about AI.
+COMMANDS = (0, 5, 7)
+
+
 def orders(text):
-    return any(sum(n for n, p in CLUES if p.search(part)) >= STRICT for part in [text] + re.split(r"(?<=[.!?]) ", text) if len(part) < 400)
+    for part in re.split(r"(?<=[.!?]) ", text):
+        if len(part) < 300:
+            hits = [(i, n) for i, (n, p) in enumerate(CLUES) if p.search(part)]
+            if any(i in COMMANDS for i, _ in hits) and sum(n for _, n in hits) >= STRICT:
+                return True
+    return False
 
 
 def smooth(text):

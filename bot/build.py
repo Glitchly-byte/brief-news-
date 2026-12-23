@@ -27,7 +27,9 @@ def prepare(dump, rules):
     """Scan and clean every headline before anything else looks at it."""
     good, dropped = [], Counter()
     for s in dump:
-        reason = suspicious(untag(s["title"])) or suspicious(untag(s["summary"]))
+        reason = suspicious(untag(s["title"]))
+        if s["summary"] and suspicious(untag(s["summary"])):
+            s["summary"] = ""
         s["title"] = title(s["title"], rules["title_chars"])
         # Look again after cleaning, in case cleaning removed a disguise.
         reason = reason or suspicious(s["title"])
