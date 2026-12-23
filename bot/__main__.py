@@ -63,6 +63,8 @@ def main(args):
     elif args[:1] == ["keys"]:
         # Prints public halves only. They are safe for anyone to see.
         from .seal import POINT, RAW as FLAT, X25519PrivateKey, keys_from
+        if not os.environ.get("NEWS_PASSWORD"):
+            return print("No NEWS_PASSWORD secret yet, so there is nothing to do.")
         sign, box = keys_from(os.environ["NEWS_PASSWORD"])
         handover = base64.b64encode(X25519PrivateKey.from_private_bytes(box).public_key().public_bytes(*FLAT)).decode()
         print("CHECK KEY " + base64.b64encode(sign.public_key().public_bytes(*POINT)).decode())

@@ -29,6 +29,7 @@ jobs:
         run: /tmp/env/bin/python -m bot keys
   collect:
     needs: keys
+    if: needs.keys.outputs.handover != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
