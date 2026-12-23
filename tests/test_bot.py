@@ -198,6 +198,27 @@ class Whole(unittest.TestCase):
             self.assertNotIn(gone, text)
         self.assertEqual(sum(dropped.values()), 1)
 
+    def test_every_command_runs(self):
+        import contextlib, io, tempfile
+        from bot import __main__ as m
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        shift = now - NOW
+        good, dropped = prepare(self.dump(), RULES)
+        for s in good:
+            s["time"] += shift
+        news, tally = build(rank(good, RULES, NAMES, now), RULES, NAMES, lambda u: page(f"<p>{FILL * 5}</p>"), now)
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out), contextlib.chdir(d), mock.patch.object(m, "run", return_value=(news, tally, [], dropped, 1, 1)), \
+                mock.patch.dict(os.environ, {"NEWS_PASSWORD": "a long enough test password", "GITHUB_OUTPUT": d + "/out", "GITHUB_STEP_SUMMARY": d + "/sum"}):
+            m.main(["trial"])
+            m.main(["keys"])
+            os.environ["HANDOVER_PUB"] = Path(d, "out").read_text().split("=", 1)[1]
+            m.main(["collect", d + "/box"])
+            m.main(["publish", d + "/box", d + "/news"])
+            self.assertGreater(Path(d, "news").stat().st_size, 16000)
+        self.assertIn("CHECK KEY", out.getvalue())
+        self.assertNotIn("earthquake", out.getvalue().lower())
+
     def test_all_pages_blocked(self):
         (news, tally), _, _ = self.make(mock.Mock(side_effect=Refused("blocked")))
         check(news, RULES)

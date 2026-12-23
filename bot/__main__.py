@@ -8,7 +8,7 @@ from .gather import gather
 from .net import Reader
 from .rank import rank
 
-RAW = []  # for the locked preview only
+HEADLINES = []  # for the locked preview only
 HERE = Path(__file__).resolve().parent.parent
 
 
@@ -20,7 +20,7 @@ def run():
     sources, rules, now = load("sources.json"), load("rules.json"), datetime.now(timezone.utc).replace(microsecond=0)
     dump, report = gather(sources, now)
     print(f"Gathered {len(dump)} headlines", flush=True)
-    RAW.extend([s["section"], s["url"], s["title"], int(s["time"].timestamp()), s["feed"], s["summary"][:300]] for s in dump)
+    HEADLINES.extend([s["section"], s["url"], s["title"], int(s["time"].timestamp()), s["feed"], s["summary"][:300]] for s in dump)
     good, dropped = prepare(dump, rules)
     events = rank(good, rules, sources["names"], now)
     print(f"Found {len(events)} events, now reading", flush=True)
@@ -55,16 +55,16 @@ def main(args):
         news, *rest = run()
         show(*rest, news)
         # Locked, so the public log shows nothing readable.
-        locked = hand_over(zlib.compress(json.dumps({"news": news, "binned": BINNED, "raw": RAW}).encode(), 9), b64((HERE / "settings" / "preview.pub").read_text()))
+        locked = hand_over(zlib.compress(json.dumps({"news": news, "binned": BINNED, "raw": HEADLINES}).encode(), 9), b64((HERE / "settings" / "preview.pub").read_text()))
         Path("preview.bin").write_bytes(locked)
         text = base64.b64encode(locked).decode()
         for i in range(0, len(text), 30_000):
             print("PREVIEW " + text[i:i + 30_000])
     elif args[:1] == ["keys"]:
         # Prints public halves only. They are safe for anyone to see.
-        from .seal import POINT, RAW, X25519PrivateKey, keys_from
+        from .seal import POINT, RAW as FLAT, X25519PrivateKey, keys_from
         sign, box = keys_from(os.environ["NEWS_PASSWORD"])
-        handover = base64.b64encode(X25519PrivateKey.from_private_bytes(box).public_key().public_bytes(*RAW)).decode()
+        handover = base64.b64encode(X25519PrivateKey.from_private_bytes(box).public_key().public_bytes(*FLAT)).decode()
         print("CHECK KEY " + base64.b64encode(sign.public_key().public_bytes(*POINT)).decode())
         if os.environ.get("GITHUB_OUTPUT"):
             with open(os.environ["GITHUB_OUTPUT"], "a") as f:
