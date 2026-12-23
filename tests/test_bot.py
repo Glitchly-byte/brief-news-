@@ -224,7 +224,6 @@ class Whole(unittest.TestCase):
         check(news, RULES)
         self.assertEqual(news["major"], [])
         self.assertIn("ransomware gang says", news["cyber"][0]["opening"])
-        self.assertTrue(any("earthquake" in m["title"].lower() for m in news["more"]))
 
     def test_copies_are_not_confirmation(self):
         same = [story("Celebrity chef opens floating restaurant in harbour", f"https://s{i}.com/1") for i in range(5)]

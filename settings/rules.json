@@ -16,8 +16,8 @@
     "stock price target",
     "winning numbers"
   ],
-  "stories_per_section": 8,
-  "more_headlines": 40,
+  "stories_per_section": 4,
+  "more_headlines": 0,
   "major_min_outlets": 12,
   "max_age_hours": 36,
   "opening_sentences": 3,

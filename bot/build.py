@@ -125,7 +125,7 @@ def refs(event, used, rules, names):
 def build(events, rules, names, page, now):
     chosen, tally = {s: [] for s in SECTIONS}, []
     for e in events:
-        if len(chosen[e["section"]]) < rules["stories_per_section"] * 2:
+        if len(chosen[e["section"]]) < rules["stories_per_section"] * 3:
             chosen[e["section"]].append(e)
     flat = [e for s in SECTIONS for e in chosen[s]]
     stop = time.monotonic() + rules["reading_seconds"]
