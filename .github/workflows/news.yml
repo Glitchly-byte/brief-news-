@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   schedule:
     # GitHub often runs timers late or skips them, so it gets four goes an hour. The first step stops early if the news is still fresh.
-    - cron: "4,19,34,49 * * * *"
+    - cron: "5,20,35,50 * * * *"
 permissions: {}
 concurrency:
   group: news
