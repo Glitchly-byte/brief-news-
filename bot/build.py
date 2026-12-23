@@ -1,5 +1,5 @@
 """Turn ranked events into the finished news file, then check it strictly."""
-import hashlib, re, unicodedata
+import hashlib, re, time, unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -90,8 +90,12 @@ def build(events, rules, names, page, now):
         if len(chosen[e["section"]]) < rules["stories_per_section"] * 2:
             chosen[e["section"]].append(e)
     flat = [e for s in SECTIONS for e in chosen[s]]
-    with ThreadPoolExecutor(8) as pool:
-        texts = list(pool.map(lambda e: read(e, rules, names, page, tally), flat))
+    stop = time.monotonic() + rules["reading_seconds"]
+
+    def one(e):
+        return read(e, rules, names, page, tally) if time.monotonic() < stop else ("", None)
+    with ThreadPoolExecutor(16) as pool:
+        texts = list(pool.map(one, flat))
     made = {s: [] for s in SECTIONS}
     used = set()
     for e, (text, source) in zip(flat, texts):

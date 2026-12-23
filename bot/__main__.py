@@ -18,8 +18,10 @@ def load(name):
 def run():
     sources, rules, now = load("sources.json"), load("rules.json"), datetime.now(timezone.utc).replace(microsecond=0)
     dump, report = gather(sources, now)
+    print(f"Gathered {len(dump)} headlines", flush=True)
     good, dropped = prepare(dump, rules)
     events = rank(good, rules, sources["names"], now)
+    print(f"Found {len(events)} events, now reading", flush=True)
     news, tally = build(events, rules, sources["names"], Reader(names=sources["names"]).page, now)
     check(news, rules, now)
     return news, tally, report, dropped, len(dump), len(events)

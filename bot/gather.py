@@ -64,8 +64,9 @@ def read_feed(raw, section):
     return out
 
 
-def gather(sources, now, get=fetch, sleep=time.sleep):
+def gather(sources, now, get=fetch, sleep=time.sleep, gdelt_seconds=240):
     dump, report = [], []
+    give_up, misses = time.monotonic() + gdelt_seconds, 0
     hours = sources["gdelt_hours"]
     first = True
     for q in sources["gdelt"]:
@@ -75,20 +76,26 @@ def gather(sources, now, get=fetch, sleep=time.sleep):
             url = GDELT + urlencode({"query": q["query"], "mode": "artlist", "format": "json", "maxrecords": 250, "sort": "hybridrel",
                                      "startdatetime": (end - width).strftime("%Y%m%d%H%M%S"), "enddatetime": end.strftime("%Y%m%d%H%M%S")})
             result = "failed"
-            for attempt in range(3):
+            began = time.monotonic()
+            for attempt in range(2):
+                if misses >= 4 or time.monotonic() > give_up:
+                    result = "skipped, GDELT not answering" if result == "failed" else result
+                    break
                 if not first:
                     sleep(6 + 10 * attempt)
                 first = False
                 try:
-                    found = read_gdelt(get(url, limit=5_000_000, seconds=40), q["section"])
+                    found = read_gdelt(get(url, limit=5_000_000, seconds=25), q["section"])
                     dump += found
-                    result = str(len(found))
+                    result, misses = str(len(found)), 0
                     break
                 except Refused as e:
                     result = str(e)
                 except ODD:
                     result = "not the expected reply"
+                misses += 1
             report.append((f"GDELT {q['section']} {i + 1}", result))
+            print(f"GDELT {q['section']} {i + 1}: {result} ({time.monotonic() - began:.0f}s)", flush=True)
     for f in sources["feeds"]:
         try:
             found = read_feed(get(f["url"], limit=5_000_000), f["section"])

@@ -11,6 +11,7 @@
   "refs_per_story": 5,
   "tries_per_story": 4,
   "expires_hours": 6,
+  "reading_seconds": 300,
   "cyber_words": ["cyberattack", "cyber attack", "cybersecurity", "cyber security", "ransomware", "malware", "data breach", "hacker", "hacked", "phishing", "zero-day", "zero day", "vulnerability", "exploit", "botnet", "spyware", "infostealer", "cve"],
   "australia_words": ["australia", "australian", "queensland", "brisbane", "sydney", "melbourne", "perth", "adelaide", "canberra", "hobart", "darwin", "nsw", "gold coast", "tasmania", "albanese"]
 }
