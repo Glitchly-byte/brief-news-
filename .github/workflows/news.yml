@@ -3,7 +3,8 @@ name: News
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 * * * *"
+    # GitHub often runs timers late or skips them, so it gets four goes an hour. The first step stops early if the news is still fresh.
+    - cron: "4,19,34,49 * * * *"
 permissions: {}
 concurrency:
   group: news
@@ -17,13 +18,25 @@ jobs:
     outputs:
       handover: ${{ steps.keys.outputs.handover }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: fresh
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          made=$(gh api "repos/$GITHUB_REPOSITORY/branches/published" --jq .commit.commit.committer.date 2>/dev/null) || made=1970-01-01
+          age=$(( ($(date +%s) - $(date -d "$made" +%s)) / 60 ))
+          echo "The news is $age minutes old"
+          if [ "$age" -lt 50 ]; then echo "skip=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.fresh.outputs.skip != 'yes'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: |
+      - if: steps.fresh.outputs.skip != 'yes'
+        run: |
           python3 -m venv /tmp/env
           /tmp/env/bin/pip install --quiet --require-hashes --only-binary=:all: -r requirements.txt
       - id: keys
+        if: steps.fresh.outputs.skip != 'yes'
         env:
           NEWS_PASSWORD: ${{ secrets.NEWS_PASSWORD }}
         run: /tmp/env/bin/python -m bot keys
