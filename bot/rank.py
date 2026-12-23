@@ -109,6 +109,16 @@ def has(text, phrases):
     return any(re.search(r"\b" + re.escape(p.lower()) + r"s?\b", text) for p in phrases)
 
 
+# Features, columns, quizzes and how-tos. Good reads, but not the main news.
+SOFT = re.compile(r"\b(?:I|I'm|I've|my|me)\b(?!.{0,3}['’\"])|\b(?:here's|here is|how to|what to know|key takeaways|best time to|explained|quiz|podcast|opinion|analysis|in pictures|gallery|recipe|christmas questions|for pete's sake|it's a different story|is one of them)\b|^(?:the|why|how|what|who|when|where) [^:?]{2,20}:|^(?:why|how|what|who|should|can)\b|\?$", re.I)
+
+
+def soft(title):
+    """True for headlines that read like a feature. Quoted words are ignored, since news quotes people."""
+    bare = re.sub(r"(?<!\w)['‘\"“].*?['’\"”](?!\w)", "", title)
+    return len(title) > 115 or bool(SOFT.search(bare))
+
+
 def describe(group, rules, names, now):
     text = " ".join(s["title"] for s in group[:12]).lower()
     # Copies of one agency story carry the same headline, so they count once towards "confirmed".
@@ -131,7 +141,13 @@ def describe(group, rules, names, now):
     # Chains print one story on dozens of sites, so count different wordings, not sites.
     unknown = len({v for v in versions.values() if v not in names})
     weight = known + min(unknown, 2 + 4 * known)
-    score = math.log2(1 + weight) + 0.8 * math.log2(1 + known) + (0.6 if any(s["feed"] for s in group) else 0) - age / 10
+    score = math.log2(1 + weight) + 0.8 * math.log2(1 + known) + (0.6 if any(s["feed"] for s in group) else 0) - age / 16
+    # Australian papers share stories word for word. That isn't confirmation, but being run all over the country does mean it's a main story.
+    reach = len({s["site"] for s in group if s["site"].endswith(".au")})
+    if section == "australia":
+        score += 0.45 * math.log2(max(reach, 1))
+    if sum(soft(s["title"]) for s in group) > len(group) / 2:
+        score -= 1.5
     if has(text, rules["always_show"]):
         score += 100
     return {"stories": group, "section": section, "score": score, "outlets": len(set(versions.values())), "known": known, "newest": newest,
