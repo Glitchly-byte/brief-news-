@@ -220,23 +220,31 @@ class Whole(unittest.TestCase):
                 check(copy, RULES)
 
     def test_sealing(self):
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        import base64
+        from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
-        lock, sign, box = os.urandom(32), os.urandom(32), os.urandom(32)
-        pub = Ed25519PrivateKey.from_private_bytes(sign).public_key().public_bytes(*RAW)
-        blob = seal(b"news", lock, sign)
-        self.assertEqual(unseal(blob, lock, pub), b"news")
+        from bot.seal import CURVE, POINT, keys_from
+        app = ec.generate_private_key(CURVE)
+        app_pub = app.public_key().public_bytes(*POINT)
+        sign, box = keys_from("a long enough test password")
+        self.assertEqual(sign.private_numbers(), keys_from("a long enough test password")[0].private_numbers())
+        blob = seal(b"news", app_pub, sign)
+        self.assertEqual(unseal(blob, app, sign.public_key()), b"news")
         self.assertNotIn(b"news", blob)
-        for i in (0, 5, 40, len(blob) - 1):
+        for i in (0, 5, 40, 75, 200, len(blob) - 1):
             bad = bytearray(blob)
             bad[i] ^= 1
             with self.assertRaises(ValueError):
-                unseal(bytes(bad), lock, pub)
-        other = Ed25519PrivateKey.generate().public_key().public_bytes(*RAW)
+                unseal(bytes(bad), app, sign.public_key())
         with self.assertRaises(ValueError):
-            unseal(blob, lock, other)
+            unseal(blob, app, ec.generate_private_key(CURVE).public_key())
+        with self.assertRaises(ValueError):
+            unseal(blob, ec.generate_private_key(CURVE), sign.public_key())
+        with self.assertRaises(SystemExit):
+            keys_from("short")
         mine = X25519PrivateKey.from_private_bytes(box).public_key().public_bytes(*RAW)
         self.assertEqual(take_over(hand_over(b"hello", mine), box), b"hello")
+        self.assertEqual(len(base64.b64decode((HERE / "settings/app.pub").read_text())), 65)
 
 
 class FakeSite(unittest.TestCase):

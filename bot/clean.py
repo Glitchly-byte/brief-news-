@@ -8,6 +8,11 @@ SWAP = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'
                       "\u2010": "-", "\u2011": "-", "\u00a0": " ", "\u2026": "...", "\u2022": "-"})
 
 
+def accented(c):
+    """Accented Latin letters, in exactly the ranges the app accepts."""
+    return unicodedata.category(c)[0] == "L" and (0xC0 <= ord(c) <= 0x2AF or 0x1E00 <= ord(c) <= 0x1EFF)
+
+
 def untag(text):
     """Remove markup, including markup hidden as &lt;script&gt; one or more layers deep."""
     text = str(text)[:20_000]
@@ -66,7 +71,7 @@ def plain(text, limit):
     for c in text:
         if c.isascii():
             kept.append(c if c.isalnum() or c in OK_PUNCT else " ")
-        elif c in "£€¥°½¼¾" or (unicodedata.category(c)[0] == "L" and unicodedata.name(c, "").startswith("LATIN")):
+        elif c in "£€¥°½¼¾" or accented(c):
             kept.append(c)
         elif unicodedata.category(c)[0] != "M":
             kept.append(" ")

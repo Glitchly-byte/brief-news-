@@ -1,10 +1,10 @@
 """Turn ranked events into the finished news file, then check it strictly."""
-import hashlib, re, time, unicodedata
+import hashlib, re, time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from .article import opening
-from .clean import ADDRESS, bait, plain, title, untag
+from .clean import ADDRESS, accented, bait, plain, title, untag
 from .net import Refused
 from .rank import words
 from .scan import suspicious
@@ -171,7 +171,7 @@ def text_ok(value, limit, where):
     if not isinstance(value, str) or not 1 <= len(value) <= limit:
         raise BadNews(where + ": length")
     for c in value:
-        if not (c.isascii() and c.isprintable() or c in "£€¥°½¼¾" or unicodedata.name(c, "").startswith("LATIN")):
+        if not (c.isascii() and c.isprintable() or c in "£€¥°½¼¾" or accented(c)):
             raise BadNews(where + ": character")
     if re.search(r"[<>{}\\`|~^]", value) or ADDRESS.search(value):
         raise BadNews(where + ": code or address")

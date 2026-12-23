@@ -299,52 +299,53 @@ def _():
 
 
 # ---------- 6. Tampering with the finished file ----------
-from bot.seal import RAW, hand_over, seal, take_over, unseal
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from bot.seal import CURVE, POINT, RAW, hand_over, seal, take_over, unseal
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 
 def keys():
-    lock, sign = os.urandom(32), os.urandom(32)
-    return lock, sign, Ed25519PrivateKey.from_private_bytes(sign).public_key().public_bytes(*RAW)
+    """The app's private key, its public half, and the signing key."""
+    app, sign = ec.generate_private_key(CURVE), ec.generate_private_key(CURVE)
+    return app, app.public_key().public_bytes(*POINT), sign
 
 
-def opens(blob, lock, pub):
-    try: unseal(blob, lock, pub)
+def opens(blob, app, sign):
+    try: unseal(blob, app, sign.public_key())
     except ValueError: return False
     return True
 
 
 @attack("Tampering with the file", "change every single byte, one at a time")
 def _():
-    lock, sign, pub = keys(); blob = seal(b"news " * 200, lock, sign); won = 0
+    app, lock, sign = keys(); blob = seal(b"news " * 200, lock, sign); won = 0
     for i in range(len(blob)):
-        b = bytearray(blob); b[i] ^= 1 << (i % 8); won += opens(bytes(b), lock, pub)
+        b = bytearray(blob); b[i] ^= 1 << (i % 8); won += opens(bytes(b), app, sign)
     return won == 0, f"{len(blob):,} changed files, {won} accepted"
 
 
 @attack("Tampering with the file", "cut the file short, or add to it")
 def _():
-    lock, sign, pub = keys(); blob = seal(b"news", lock, sign)
-    won = sum(opens(b, lock, pub) for b in [blob[:i] for i in range(0, len(blob), 7)] + [blob + b"x", b"x" + blob, blob * 2, b""])
+    app, lock, sign = keys(); blob = seal(b"news", lock, sign)
+    won = sum(opens(b, app, sign) for b in [blob[:i] for i in range(0, len(blob), 7)] + [blob + b"x", b"x" + blob, blob * 2, b""])
     return won == 0, f"{won} accepted"
 
 
 @attack("Tampering with the file", "sign it with the attacker's own key")
 def _():
-    lock, _, pub = keys()
-    return not opens(seal(b"fake news", lock, os.urandom(32)), lock, pub), "rejected"
+    app, lock, sign = keys()
+    return not opens(seal(b"fake news", lock, keys()[2]), app, sign), "rejected"
 
 
 @attack("Tampering with the file", "read the news without the key")
 def _():
-    lock, sign, pub = keys(); blob = seal(b"SECRETNEWS" * 50, lock, sign)
-    return b"SECRETNEWS" not in blob and not opens(blob, os.urandom(32), pub), "unreadable"
+    app, lock, sign = keys(); blob = seal(b"SECRETNEWS" * 50, lock, sign)
+    return b"SECRETNEWS" not in blob and not opens(blob, keys()[0], sign), "unreadable"
 
 
 @attack("Tampering with the file", "guess how much news there is from the file size")
 def _():
-    lock, sign, _ = keys()
+    app, lock, sign = keys()
     return len(seal(b"a" * 100, lock, sign)) == len(seal(b"a" * 9000, lock, sign)), "same size"
 
 

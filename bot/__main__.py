@@ -1,4 +1,4 @@
-"""python -m bot trial | collect OUT | publish IN OUT"""
+"""python -m bot trial | keys | collect OUT | publish IN OUT"""
 import base64, json, os, sys, zlib
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -60,16 +60,27 @@ def main(args):
         text = base64.b64encode(locked).decode()
         for i in range(0, len(text), 30_000):
             print("PREVIEW " + text[i:i + 30_000])
+    elif args[:1] == ["keys"]:
+        # Prints public halves only. They are safe for anyone to see.
+        from .seal import POINT, RAW, X25519PrivateKey, keys_from
+        sign, box = keys_from(os.environ["NEWS_PASSWORD"])
+        handover = base64.b64encode(X25519PrivateKey.from_private_bytes(box).public_key().public_bytes(*RAW)).decode()
+        print("CHECK KEY " + base64.b64encode(sign.public_key().public_bytes(*POINT)).decode())
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                f.write(f"handover={handover}\n")
     elif args[:1] == ["collect"] and len(args) == 2:
         from .seal import b64, hand_over
         news, *rest = run()
         show(*rest, news)
-        Path(args[1]).write_bytes(hand_over(json.dumps(news).encode(), b64((HERE / "settings" / "handover.pub").read_text())))
+        Path(args[1]).write_bytes(hand_over(json.dumps(news).encode(), b64(os.environ["HANDOVER_PUB"])))
     elif args[:1] == ["publish"] and len(args) == 3:
-        from .seal import b64, seal, take_over
-        news = json.loads(take_over(Path(args[1]).read_bytes(), b64(os.environ["HANDOVER_KEY"])))
+        from .seal import b64, keys_from, seal, take_over
+        sign, box = keys_from(os.environ["NEWS_PASSWORD"])
+        news = json.loads(take_over(Path(args[1]).read_bytes(), box))
         check(news, load("rules.json"), datetime.now(timezone.utc))
-        Path(args[2]).write_bytes(seal(json.dumps(news, separators=(",", ":")).encode(), b64(os.environ["LOCK_KEY"]), b64(os.environ["SIGN_KEY"])))
+        app_key = b64((HERE / "settings" / "app.pub").read_text(), (65,))
+        Path(args[2]).write_bytes(seal(json.dumps(news, separators=(",", ":"), ensure_ascii=False).encode(), app_key, sign))
         print("Signed and locked.")
     else:
         sys.exit(__doc__)

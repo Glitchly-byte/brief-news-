@@ -1,0 +1,77 @@
+# Every hour: gather the news without any keys, then check, lock and sign it in a separate job.
+name: News
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+permissions: {}
+concurrency:
+  group: news
+  cancel-in-progress: false
+jobs:
+  keys:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      handover: ${{ steps.keys.outputs.handover }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv /tmp/env
+          /tmp/env/bin/pip install --quiet --require-hashes --only-binary=:all: -r requirements.txt
+      - id: keys
+        env:
+          NEWS_PASSWORD: ${{ secrets.NEWS_PASSWORD }}
+        run: /tmp/env/bin/python -m bot keys
+  collect:
+    needs: keys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv /tmp/env
+          /tmp/env/bin/pip install --quiet --require-hashes --only-binary=:all: -r requirements.txt
+      - env:
+          HANDOVER_PUB: ${{ needs.keys.outputs.handover }}
+        run: /tmp/env/bin/python -m bot collect /tmp/news.box
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: handover
+          path: /tmp/news.box
+          retention-days: 1
+  publish:
+    needs: collect
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: handover
+          path: /tmp/in
+      - run: |
+          python3 -m venv /tmp/env
+          /tmp/env/bin/pip install --quiet --require-hashes --only-binary=:all: -r requirements.txt
+      - env:
+          NEWS_PASSWORD: ${{ secrets.NEWS_PASSWORD }}
+        run: /tmp/env/bin/python -m bot publish /tmp/in/news.box /tmp/news.brf
+      # One commit on its own branch, replaced each hour, so old news never piles up.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir /tmp/out && cd /tmp/out && cp /tmp/news.brf . && git init -q -b published && git add news.brf
+          git -c user.name=brief-news -c user.email=actions@users.noreply.github.com commit -qm "Latest news"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" published
