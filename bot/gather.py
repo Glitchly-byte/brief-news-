@@ -93,9 +93,17 @@ def bulk(sources, now, get, report):
     return dump
 
 
+class Unsafe(Refused):
+    """What arrived isn't a feed we will open. Worth asking once more, as some sites send the wrong page now and then."""
+
+
 def read_feed(raw, section):
-    if b"\0" in raw or b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
-        raise Refused("unsafe feed")
+    # The reasons are fixed words, so nothing from the page reaches the public log.
+    if raw.lstrip(b"\xef\xbb\xbf \t\r\n")[:14].lower().startswith((b"<!doctype html", b"<html")):
+        raise Unsafe("web page, not a feed")
+    for sign, name in ((b"\0", "empty bytes"), (b"<!ENTITY", "entity"), (b"<!DOCTYPE", "doctype")):
+        if sign in raw.upper():
+            raise Unsafe(f"unsafe feed: {name}")
     try:
         root = ElementTree.fromstring(raw)
     except ElementTree.ParseError:
@@ -113,6 +121,18 @@ def read_feed(raw, section):
             out.append({"section": section, "url": https(got["link"]), "title": got["title"], "time": t, "country": "", "feed": True,
                         "summary": got.get("description") or got.get("summary") or ""})
     return out
+
+
+def one_feed(f, get, dump):
+    """Adds a feed's stories to the dump. Returns what to report, and whether it was refused as unsafe."""
+    try:
+        found = read_feed(get(f["url"], limit=5_000_000), f["section"])
+    except Refused as e:
+        return str(e), isinstance(e, Unsafe)
+    except ODD:
+        return "not the expected reply", False
+    dump += found
+    return str(len(found)), False
 
 
 def gather(sources, now, get=fetch, sleep=time.sleep, gdelt_seconds=240):
@@ -149,15 +169,17 @@ def gather(sources, now, get=fetch, sleep=time.sleep, gdelt_seconds=240):
             print(f"GDELT {q['section']} {i + 1}: {result} ({time.monotonic() - began:.0f}s)", flush=True)
     if sources.get("bulk_files"):
         dump += bulk(sources, now, get, report)
+    results, again = {}, []
     for f in sources["feeds"]:
-        try:
-            found = read_feed(get(f["url"], limit=5_000_000), f["section"])
-            dump += found
-            report.append((f"Feed {f['outlet']}", str(len(found))))
-        except Refused as e:
-            report.append((f"Feed {f['outlet']}", str(e)))
-        except ODD:
-            report.append((f"Feed {f['outlet']}", "not the expected reply"))
+        results[f["url"]], unsafe = one_feed(f, get, dump)
+        if unsafe:
+            again.append(f)
+    if again:
+        sleep(60)
+    for f in again:
+        first = results[f["url"]]
+        results[f["url"]] = f"{one_feed(f, get, dump)[0]} (second try, first was {first})"
+    report += [(f"Feed {f['outlet']}", results[f["url"]]) for f in sources["feeds"]]
     seen, unique = set(), []
     for s in dump:
         try:

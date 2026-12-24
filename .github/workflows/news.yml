@@ -1,4 +1,5 @@
 # Every hour: gather the news without any keys, then check, lock and sign it in a separate job.
+# Each run books the next one through next.yml. The timer below is only a backup, for when that chain breaks.
 name: News
 on:
   workflow_dispatch:
@@ -17,6 +18,7 @@ jobs:
       contents: read
     outputs:
       handover: ${{ steps.keys.outputs.handover }}
+      skip: ${{ steps.fresh.outputs.skip }}
     steps:
       - id: fresh
         if: github.event_name == 'schedule'
@@ -89,3 +91,15 @@ jobs:
           mkdir /tmp/out && cd /tmp/out && cp /tmp/news.brf . && git init -q -b published && git add news.brf
           git -c user.name=brief-news -c user.email=actions@users.noreply.github.com commit -qm "Latest news"
           git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" published
+  # Books the next run even if this one failed, so one bad hour doesn't stop the news. Runs none of the bot's code.
+  book:
+    needs: [keys, collect, publish]
+    if: always() && needs.keys.outputs.skip != 'yes' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/next.yml/dispatches" -f ref=main
