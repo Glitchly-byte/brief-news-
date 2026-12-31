@@ -145,6 +145,24 @@ class Feeds(unittest.TestCase):
                 read_feed(bad, "world")
         self.assertEqual(len(read_gdelt(b'{"articles":[{"url":"https://a.com/1","title":"T","seendate":"20261223T101500Z"},{"url":null}]}', "world")), 1)
 
+    def test_refused_feeds_say_why(self):
+        for bad, why in ((b"\xef\xbb\xbf\n<!doctype html><html></html>", "web page, not a feed"), (b"<html></html>", "web page, not a feed"),
+                         (b"<!DOCTYPE rss><rss/>", "unsafe feed: doctype"), (b'<!DOCTYPE x [<!ENTITY a "b">]><rss/>', "unsafe feed: entity"),
+                         ("<rss/>".encode("utf-16"), "unsafe feed: empty bytes")):
+            with self.assertRaisesRegex(Refused, f"^{why}$"):
+                read_feed(bad, "world")
+
+    def test_unsafe_feed_gets_one_more_try(self):
+        good = b"<rss><channel><item><title>Big storm hits town</title><link>https://bbc.com/1</link><pubDate>Wed, 23 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>"
+        src = {"gdelt": [], "gdelt_hours": 12, "feeds": [{"section": "world", "outlet": "A", "url": "https://a.com/f"}]}
+        for replies, stories, said in (([b"<!DOCTYPE html>", good], 1, "1 (second try, first was web page, not a feed)"),
+                                       ([b"<!DOCTYPE html>"] * 2, 0, "web page, not a feed (second try, first was web page, not a feed)"),
+                                       ([Refused("blocked")], 0, "blocked"), ([good], 1, "1")):
+            naps, get = [], mock.Mock(side_effect=replies)
+            dump, report = gather(src, NOW, get=get, sleep=naps.append)
+            self.assertEqual((len(dump), report), (stories, [("Feed A", said)]))
+            self.assertEqual((get.call_count, naps), (len(replies), [60] * (len(replies) - 1)))
+
     def test_everything_down_still_reports(self):
         src = json.loads((HERE / "settings/sources.json").read_text())
         self.assertEqual(src["bulk_files"], 10)

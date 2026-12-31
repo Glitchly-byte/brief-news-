@@ -1,0 +1,27 @@
+# Waits, then starts the next news run. The wait is the "hourly" environment's wait timer (55 minutes) in the repo's settings, so no computer sits idle.
+name: Next
+on:
+  workflow_dispatch:
+permissions: {}
+# Only one next run can be waiting. A newer booking replaces the older one.
+concurrency:
+  group: next
+  cancel-in-progress: true
+jobs:
+  start:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: hourly
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          booked=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          waited=$(( ($(date +%s) - $(date -d "$booked" +%s)) / 60 ))
+          echo "Waited $waited minutes"
+          # Without the wait timer this would go round and round nonstop, so stop instead.
+          if [ "$waited" -lt 30 ]; then echo "::error::The hourly environment has no wait timer. Set it to 55 minutes in the repo's settings."; exit 1; fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/news.yml/dispatches" -f ref=main
